@@ -1,0 +1,142 @@
+import type { NextRequest } from "next/server";
+
+import {
+  auditRequestSchema,
+  validatePublicUrl,
+  AuditInputError,
+} from "@/lib/audit/validate-url";
+import { checkAuditRateLimit } from "@/lib/ratelimit";
+import { auditCacheKey } from "@/lib/audit/cache-key";
+import {
+  getCachedAudit,
+  saveAudit,
+  cacheAuditUrl,
+} from "@/lib/store/audit-store";
+import { runAudit } from "@/lib/audit/orchestrator";
+import type { ProgressEvent } from "@/lib/audit/types";
+
+// Node runtime (dns, cheerio, chrome-launcher, streaming). A real Lighthouse run
+// takes ~30s and can exceed a minute on a heavy page, so this route needs a host
+// that allows long-running requests — see the deployment note in README.md.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 180;
+
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-transform",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+};
+
+function clientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip") ?? "127.0.0.1";
+}
+
+function sse(event: ProgressEvent): Uint8Array {
+  return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+function singleEventStream(event: ProgressEvent): Response {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(sse(event));
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
+export async function POST(req: NextRequest): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const parsed = auditRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Enter a website URL to audit." }, { status: 400 });
+  }
+
+  // Validate + SSRF guard before anything touches the network.
+  let url: URL;
+  try {
+    url = await validatePublicUrl(parsed.data.url);
+  } catch (err) {
+    if (err instanceof AuditInputError) {
+      return Response.json({ error: err.message, code: err.code }, { status: 400 });
+    }
+    return Response.json({ error: "That URL couldn't be validated." }, { status: 400 });
+  }
+
+  const urlKey = auditCacheKey(url);
+
+  // Cached result for this normalized URL — served instantly, and checked before
+  // the rate limiter so a cache hit is free (doesn't burn quota). `force` is the
+  // Re-scan button: skip the cache and pay for a fresh run.
+  if (!parsed.data.force) {
+    const cached = await getCachedAudit(urlKey);
+    if (cached) {
+      return singleEventStream({
+        type: "done",
+        id: cached.id,
+        record: cached,
+        cached: true,
+      });
+    }
+  }
+
+  // Rate limit by IP — only real (uncached) runs count. Matters more now that a
+  // run means ~30s of pinned CPU on our own box rather than a call to Google.
+  const rate = await checkAuditRateLimit(clientIp(req));
+  if (!rate.ok) {
+    const mins = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 60000));
+    return Response.json(
+      {
+        error: "rate_limited",
+        message: `You've used all ${rate.limit} free audits for this hour. Try again in about ${mins} minute${mins === 1 ? "" : "s"}, or request a manual review.`,
+        resetAt: rate.resetAt,
+      },
+      { status: 429 }
+    );
+  }
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const send = (event: ProgressEvent) => {
+        if (closed) return;
+        try {
+          controller.enqueue(sse(event));
+        } catch {
+          closed = true; // client disconnected
+        }
+      };
+      try {
+        const record = await runAudit(url, { onProgress: send });
+        await saveAudit(record);
+        await cacheAuditUrl(record.urlKey, record.id);
+        send({ type: "done", id: record.id, record });
+      } catch (err) {
+        const message =
+          err instanceof AuditInputError
+            ? err.message
+            : "The audit failed unexpectedly. Please try again in a moment.";
+        send({ type: "error", code: "audit_failed", message });
+      } finally {
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          /* already closed by a client disconnect */
+        }
+      }
+    },
+  });
+
+  return new Response(stream, { headers: SSE_HEADERS });
+}

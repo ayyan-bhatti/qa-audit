@@ -1,0 +1,265 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===========================================================================
+   DESIGN TOKENS — light theme, pulled from the hero.
+
+   The hero (components/hero/RobotHero.tsx) paints a warm-neutral gray gradient
+   — #cecbcb -> #9a9a9a -> #bebebe — under an acid-green #00ffc6 accent. Every
+   neutral below sits in that same hue family (hue 0, very low saturation) so
+   the page reads as a continuation of the hero rather than a different site.
+
+   CONTRAST IS THE CONSTRAINT HERE. The signature #00ffc6 measures 1.3:1 on
+   white — it is unusable for text and fails even the 3:1 graphical minimum. So
+   the accent is split in two, and the same applies to every score color:
+
+     --brand        the neon signature. Large decorative fills, glows, the 3D
+                    hero. NEVER text, never a small icon, never a thin ring.
+     --brand-ink    the readable teal (7.4:1 on white) — text, icons, links.
+     --brand-strong mid step (4.1:1) — large/bold text and hover states only.
+
+   Nothing downstream should hardcode a hex; use these tokens or the Tailwind
+   theme that maps to them (see tailwind.config.ts).
+   =========================================================================== */
+@layer base {
+  :root {
+    /* --- Surface elevation scale (page -> modal). Same hue family, falling L.
+       Note the page is the OFF-white and cards are pure white: on a light UI
+       the elevated surface is the brighter one, the inverse of the dark theme. */
+    --surface-0: 0 6% 98%; /* page background */
+    --surface-1: 0 0% 100%; /* cards */
+    --surface-2: 0 5% 96%; /* raised / inner panels */
+    --surface-3: 0 5% 93%; /* popovers, modals, hover */
+
+    /* --- Text hierarchy. All three clear 4.5:1 on surface-0 and surface-1. */
+    --text-primary: 0 0% 12%; /* 16.1:1 */
+    --text-secondary: 0 0% 32%; /* 8.6:1  */
+    --text-muted: 0 0% 42%; /* 5.3:1  */
+
+    /* --- Borders */
+    --border: 0 0% 89%;
+    --border-strong: 0 0% 78%;
+    --hairline: 0 0 0; /* used as rgb() with alpha */
+
+    /* --- Brand accent. See the note above before reaching for --brand. */
+    --brand: 167 100% 50%; /* #00ffc6 — decorative only */
+    --brand-ink: 166 100% 19%; /* #00624c — readable, 7.4:1 */
+    --brand-strong: 166 100% 28%; /* #008e6e — 4.1:1, large text / hover */
+    --brand-rgb: 0 255 198;
+    --glow: 0 0 24px rgba(0, 255, 198, 0.45);
+    --glow-strong: 0 0 40px rgba(0, 255, 198, 0.55);
+
+    /* --- Score semantics (single source, mirrored in lib/report/score-color.ts)
+       Two steps each: `-mark` for rings and fills (verified >= 3:1 against the
+       surface), `-ink` for the numeral and tier label (>= 4.5:1). Red and amber
+       are only ~ΔE 7 apart under deuteranopia, so score tiers ALWAYS ship with
+       the numeral and a text label — never color alone. */
+    --score-great: 166 100% 31%; /* #009c78 — 3.5:1 */
+    --score-great-ink: 166 100% 19%; /* #00624c — 7.4:1 */
+    --score-ok: 38 100% 39%; /* #c77f00 — 3.3:1 */
+    --score-ok-ink: 39 100% 27%; /* #8a5a00 — 5.9:1 */
+    --score-poor: 0 74% 51%; /* #e02424 — 4.7:1, clears both */
+    --score-poor-ink: 0 79% 42%; /* #c01616 — 6.1:1 */
+
+    /* --- Radii */
+    --radius: 0.75rem;
+
+    /* --- Elevation shadows. A light UI has to lean much softer than the dark
+       one did — heavy black shadows read as dirt on white. */
+    --shadow-1: 0 1px 2px rgba(16, 16, 16, 0.06);
+    --shadow-2: 0 8px 24px -8px rgba(16, 16, 16, 0.12);
+    --shadow-3: 0 24px 60px -20px rgba(16, 16, 16, 0.18);
+
+    /* --- shadcn/ui bridge tokens (map primitives onto the scale above) */
+    --background: var(--surface-0);
+    --foreground: var(--text-primary);
+    --card: var(--surface-1);
+    --card-foreground: var(--text-primary);
+    --popover: var(--surface-1);
+    --popover-foreground: var(--text-primary);
+    --primary: var(--brand-ink);
+    --primary-foreground: 0 0% 100%;
+    --secondary: var(--surface-2);
+    --secondary-foreground: var(--text-primary);
+    --muted: var(--surface-2);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--surface-3);
+    --accent-foreground: var(--text-primary);
+    --destructive: 0 74% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --input: var(--border);
+    --ring: var(--brand-strong);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Visible, on-brand keyboard focus everywhere — never removed. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--brand));
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  ::selection {
+    background: rgb(var(--brand-rgb) / 0.28);
+    color: hsl(var(--text-primary));
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Offset in-page anchors so sticky nav / section tops aren't clipped. */
+  section[id],
+  footer[id] {
+    scroll-margin-top: 5rem;
+  }
+}
+
+/* ===========================================================================
+   COMPONENT UTILITIES
+   =========================================================================== */
+@layer components {
+  /* Section eyebrow — one defined style, not one-off spans.
+     Uses brand-ink, not brand: this is small uppercase text at ~11px, the
+     single worst case for the neon accent's contrast. */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-mono text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-brand-ink;
+  }
+  .eyebrow-muted {
+    @apply text-muted-foreground;
+  }
+}
+
+/* ===========================================================================
+   RAW UTILITIES — surfaces, texture, glow, gradient borders
+   =========================================================================== */
+@layer utilities {
+  /* Hairline divider. On light surfaces this is a low-alpha BLACK rather than
+     the white it was on dark — same idea, inverted ink. */
+  .border-hairline {
+    border-color: rgb(var(--hairline) / 0.08);
+  }
+
+  /* The signature glow. On white, a neon glow has almost nothing to bloom
+     against, so it's paired with a soft contact shadow to stay visible as
+     depth rather than reading as a rendering artifact. */
+  .glow-brand {
+    box-shadow: var(--glow), var(--shadow-1);
+  }
+  .glow-brand-strong {
+    box-shadow: var(--glow-strong), var(--shadow-2);
+  }
+
+  /* Radial brand wash — for the one or two moments that deserve it. Stronger
+     alpha than the dark theme used: a 0.08 teal is invisible on #fbf9f9. */
+  .bg-radial-fade {
+    background: radial-gradient(
+      60% 60% at 50% 0%,
+      rgba(0, 200, 155, 0.14) 0%,
+      transparent 70%
+    );
+  }
+
+  /* Fine film grain to kill flat dead zones. Much subtler than on the dark
+     theme — dark noise on a near-white surface reads as dirt or a compression
+     artifact long before it reads as texture. */
+  .bg-noise {
+    position: relative;
+  }
+  .bg-noise::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.018;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* The hero's own gradient, reusable as a section background so other
+     surfaces can sit in the same light directly beneath it. */
+  .bg-hero-gradient {
+    background: linear-gradient(
+      to bottom,
+      #cecbcb 0%,
+      #cecbcb 55%,
+      #9a9a9a 65%,
+      #bebebe 100%
+    );
+  }
+
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.8) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.8) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  /* Gradient border — RESERVED for the one/two elements that matter most.
+     Uses a masked pseudo-ring so the fill stays a real surface. Leans on the
+     readable teal, since a 1px neon line disappears against white. */
+  .border-gradient {
+    position: relative;
+    border-radius: inherit;
+  }
+  .border-gradient::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      hsl(var(--brand-strong) / 0.55),
+      hsl(var(--brand-strong) / 0.12) 40%,
+      transparent 70%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Staggered entrance for grids of cards. The index is set per-item as
+     --stagger-i, so one class drives the whole sequence. */
+  .stagger-item {
+    animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--stagger-i, 0) * 70ms);
+  }
+}
+
+/* ===========================================================================
+   REDUCED MOTION — every animation gets a no-motion fallback.
+   =========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

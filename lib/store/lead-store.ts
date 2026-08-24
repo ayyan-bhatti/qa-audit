@@ -1,0 +1,109 @@
+import { randomUUID } from "crypto";
+
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { LeadInput, LeadRecord, LeadStatus } from "@/lib/lead/schema";
+
+// In-memory fallback (local dev without Supabase). Per-process only.
+const memLeads = new Map<string, LeadRecord>();
+
+function rowToRecord(row: any): LeadRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone ?? null,
+    siteUrl: row.site_url ?? null,
+    message: row.message ?? null,
+    auditId: row.audit_id ?? null,
+    status: (row.status ?? "new") as LeadStatus,
+    notes: row.notes ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Persist a lead. Returns the record, or null if persistence failed entirely. */
+export async function createLead(input: LeadInput): Promise<LeadRecord | null> {
+  const now = new Date().toISOString();
+  const base = {
+    name: input.name,
+    email: input.email,
+    phone: input.phone || null,
+    site_url: input.website || null,
+    message: input.message || null,
+    audit_id: input.auditId || null,
+    status: "new" as LeadStatus,
+    notes: null as string | null,
+  };
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("leads")
+      .insert(base)
+      .select()
+      .single();
+    if (error || !data) {
+      console.error("[lead-store] createLead failed:", error?.message);
+      return null;
+    }
+    return rowToRecord(data);
+  }
+
+  const record: LeadRecord = {
+    id: randomUUID(),
+    ...base,
+    phone: base.phone,
+    siteUrl: base.site_url,
+    message: base.message,
+    auditId: base.audit_id,
+    createdAt: now,
+    updatedAt: now,
+  };
+  memLeads.set(record.id, record);
+  return record;
+}
+
+export async function listLeads(): Promise<LeadRecord[]> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.error("[lead-store] listLeads failed:", error.message);
+      return [];
+    }
+    return (data ?? []).map(rowToRecord);
+  }
+  return [...memLeads.values()].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+export async function updateLead(
+  id: string,
+  patch: { status?: LeadStatus; notes?: string }
+): Promise<LeadRecord | null> {
+  const now = new Date().toISOString();
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("leads")
+      .update({ ...patch, updated_at: now })
+      .eq("id", id)
+      .select()
+      .single();
+    if (error || !data) {
+      console.error("[lead-store] updateLead failed:", error?.message);
+      return null;
+    }
+    return rowToRecord(data);
+  }
+  const existing = memLeads.get(id);
+  if (!existing) return null;
+  const updated = { ...existing, ...patch, updatedAt: now };
+  memLeads.set(id, updated);
+  return updated;
+}
