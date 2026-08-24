@@ -1,0 +1,10 @@
+# Makes the builder choice explicit rather than relying on Railway's
+# auto-detection. Without this, Railway may default to Nixpacks, which has no
+# straightforward way to install Chromium's full runtime library set.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
