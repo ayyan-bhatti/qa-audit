@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, ArrowUpRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { LEAD_STATUSES, type LeadRecord, type LeadStatus } from "@/lib/lead/schema";
@@ -68,7 +69,20 @@ export function LeadsTable({ initialLeads }: { initialLeads: LeadRecord[] }) {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[900px] border-collapse text-sm">
+          {/* table-fixed is load-bearing: a <td>'s max-w-* is silently ignored
+              under the default auto layout, letting one long unbroken URL or
+              message expand its column into the next one. Fixed layout makes
+              the colgroup widths below actually authoritative. */}
+          <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
+            <colgroup>
+              <col className="w-[9rem]" />
+              <col className="w-[9rem]" />
+              <col className="w-[12rem]" />
+              <col className="w-[10rem]" />
+              <col className="w-[14rem]" />
+              <col className="w-[10rem]" />
+              <col className="w-[8rem]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-border bg-surface-1 text-left text-xs uppercase tracking-wide text-fg-muted">
                 <th className="p-3 font-medium">Date</th>
@@ -86,45 +100,49 @@ export function LeadsTable({ initialLeads }: { initialLeads: LeadRecord[] }) {
                   <td className="whitespace-nowrap p-3 font-mono text-xs text-fg-muted">
                     {fmt(l.createdAt)}
                   </td>
-                  <td className="p-3 font-medium text-fg">{l.name}</td>
-                  <td className="p-3 text-fg-secondary">
+                  <td className="truncate p-3 font-medium text-fg">
+                    <Link
+                      href={`/admin/leads/${l.id}`}
+                      className="inline-flex items-center gap-1 hover:text-brand-ink hover:underline"
+                    >
+                      {l.name || l.email}
+                    </Link>
+                  </td>
+                  <td className="truncate p-3 text-fg-secondary">
                     <a
                       href={`mailto:${l.email}`}
-                      className="text-brand-ink underline-offset-4 hover:underline"
+                      className="truncate text-brand-ink underline-offset-4 hover:underline"
                     >
                       {l.email}
                     </a>
                     {l.phone && (
-                      <div className="text-xs text-fg-muted">{l.phone}</div>
+                      <div className="truncate text-xs text-fg-muted">{l.phone}</div>
                     )}
                   </td>
-                  <td className="max-w-[180px] break-words p-3 text-fg-secondary">
+                  <td className="truncate p-3 text-fg-secondary">
                     {l.siteUrl ? (
                       <a
-                        href={l.siteUrl}
+                        href={/^https?:\/\//.test(l.siteUrl) ? l.siteUrl : `https://${l.siteUrl}`}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
-                        className="inline-flex items-center gap-1 text-fg-secondary hover:text-fg"
+                        className="inline-flex items-center gap-1 truncate text-fg-secondary hover:text-fg"
                       >
-                        {l.siteUrl}
-                        <ExternalLink className="h-3 w-3" aria-hidden />
+                        <span className="truncate">{l.siteUrl}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
                       </a>
                     ) : (
                       "—"
                     )}
-                    {l.auditId && (
-                      <a
-                        href={`/report/${l.auditId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 block text-xs text-brand-ink underline-offset-4 hover:underline"
-                      >
-                        View audit
-                      </a>
-                    )}
                   </td>
-                  <td className="max-w-[200px] break-words p-3 text-fg-secondary">
-                    {l.message || "—"}
+                  <td className="p-3 text-fg-secondary">
+                    <p className="line-clamp-2 break-words">{l.message || "—"}</p>
+                    <Link
+                      href={`/admin/leads/${l.id}`}
+                      className="mt-1 inline-flex items-center gap-1 text-xs text-brand-ink underline-offset-4 hover:underline"
+                    >
+                      View full request
+                      <ArrowUpRight className="h-3 w-3" aria-hidden />
+                    </Link>
                   </td>
                   <td className="p-3">
                     <textarea
@@ -136,7 +154,7 @@ export function LeadsTable({ initialLeads }: { initialLeads: LeadRecord[] }) {
                       }}
                       rows={2}
                       placeholder="Add a note…"
-                      className="w-40 rounded-lg border border-border bg-background p-2 text-xs text-fg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-lg border border-border bg-background p-2 text-xs text-fg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </td>
                   <td className="p-3">
@@ -144,7 +162,7 @@ export function LeadsTable({ initialLeads }: { initialLeads: LeadRecord[] }) {
                       value={l.status}
                       onChange={(e) => patch(l.id, { status: e.target.value as LeadStatus })}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "w-full rounded-full border px-2.5 py-1 text-xs font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         STATUS_STYLE[l.status]
                       )}
                     >

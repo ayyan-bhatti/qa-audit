@@ -91,6 +91,23 @@ export async function listLeads(): Promise<LeadRecord[]> {
   );
 }
 
+export async function getLead(id: string): Promise<LeadRecord | null> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) {
+      console.error("[lead-store] getLead failed:", error.message);
+      return null;
+    }
+    return data ? rowToRecord(data) : null;
+  }
+  return memLeads.get(id) ?? null;
+}
+
 export async function updateLead(
   id: string,
   patch: { status?: LeadStatus; notes?: string }

@@ -121,7 +121,13 @@ function SignupsTable({
   }
   return (
     <div className="overflow-x-auto rounded-2xl border border-border">
-      <table className="w-full min-w-[600px] border-collapse text-sm">
+      <table className="w-full min-w-[600px] table-fixed border-collapse text-sm">
+        <colgroup>
+          <col className="w-[9rem]" />
+          <col className="w-[16rem]" />
+          <col />
+          <col className="w-[6rem]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-border bg-surface-1 text-left text-xs uppercase tracking-wide text-fg-muted">
             <th className="p-3 font-medium">Date</th>
@@ -136,15 +142,15 @@ function SignupsTable({
               <td className="whitespace-nowrap p-3 font-mono text-xs text-fg-muted">
                 {new Date(s.createdAt).toISOString().slice(0, 16).replace("T", " ")}
               </td>
-              <td className="p-3 text-fg-secondary">
+              <td className="truncate p-3 text-fg-secondary">
                 <a
                   href={`mailto:${s.email}`}
-                  className="text-brand-ink underline-offset-4 hover:underline"
+                  className="truncate text-brand-ink underline-offset-4 hover:underline"
                 >
                   {s.email}
                 </a>
               </td>
-              <td className="max-w-[220px] break-words p-3 text-fg-secondary">
+              <td className="truncate break-words p-3 text-fg-secondary">
                 {s.siteUrl ?? "—"}
               </td>
               <td className="p-3">
