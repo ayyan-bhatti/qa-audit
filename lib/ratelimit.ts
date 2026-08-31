@@ -50,3 +50,50 @@ export async function checkAuditRateLimit(ip: string): Promise<RateResult> {
   memHits.set(ip, hits);
   return { ok: true, remaining: LIMIT - hits.length, resetAt: now + WINDOW_MS, limit: LIMIT };
 }
+
+// --- Admin login: a much tighter limit, since this is the one thing on the
+// site that's actively worth someone trying to brute-force. Genuine typos
+// rarely exceed a couple of attempts; this still leaves headroom for that.
+const LOGIN_LIMIT = 8;
+const LOGIN_WINDOW = "15 m";
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+let loginUpstash: Ratelimit | null = null;
+function getLoginUpstash(): Ratelimit | null {
+  if (!flags.hasUpstash) return null;
+  if (!loginUpstash) {
+    loginUpstash = new Ratelimit({
+      redis: new Redis({ url: env.upstashUrl!, token: env.upstashToken! }),
+      limiter: Ratelimit.slidingWindow(LOGIN_LIMIT, LOGIN_WINDOW),
+      prefix: "siteauditor:admin-login",
+      analytics: false,
+    });
+  }
+  return loginUpstash;
+}
+
+const memLoginHits = new Map<string, number[]>();
+
+/** 8 admin-login attempts per IP per 15 minutes, sliding window. */
+export async function checkLoginRateLimit(ip: string): Promise<RateResult> {
+  const rl = getLoginUpstash();
+  if (rl) {
+    const r = await rl.limit(ip);
+    return { ok: r.success, remaining: r.remaining, resetAt: r.reset, limit: r.limit };
+  }
+
+  const now = Date.now();
+  const hits = (memLoginHits.get(ip) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (hits.length >= LOGIN_LIMIT) {
+    memLoginHits.set(ip, hits);
+    return { ok: false, remaining: 0, resetAt: hits[0] + LOGIN_WINDOW_MS, limit: LOGIN_LIMIT };
+  }
+  hits.push(now);
+  memLoginHits.set(ip, hits);
+  return {
+    ok: true,
+    remaining: LOGIN_LIMIT - hits.length,
+    resetAt: now + LOGIN_WINDOW_MS,
+    limit: LOGIN_LIMIT,
+  };
+}

@@ -15,6 +15,7 @@ import {
 import { runAudit } from "@/lib/audit/orchestrator";
 import type { ProgressEvent } from "@/lib/audit/types";
 import { createLead } from "@/lib/store/lead-store";
+import { clientIp } from "@/lib/request-ip";
 
 // Node runtime (dns, cheerio, chrome-launcher, streaming). A real Lighthouse run
 // takes ~30s and can exceed a minute on a heavy page, so this route needs a host
@@ -29,12 +30,6 @@ const SSE_HEADERS = {
   Connection: "keep-alive",
   "X-Accel-Buffering": "no",
 };
-
-function clientIp(req: NextRequest): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "127.0.0.1";
-}
 
 function sse(event: ProgressEvent): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);

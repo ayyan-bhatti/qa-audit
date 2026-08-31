@@ -2,11 +2,25 @@ import { cookies } from "next/headers";
 
 import { env } from "@/lib/env";
 import { ADMIN_COOKIE, passwordMatches, sessionToken } from "@/lib/admin/auth";
+import { checkLoginRateLimit } from "@/lib/ratelimit";
+import { clientIp } from "@/lib/request-ip";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
+  // Checked before parsing the body: a brute-force script shouldn't get free
+  // password-guessing attempts just because the rate limit only kicked in
+  // after the JSON parse.
+  const rate = await checkLoginRateLimit(clientIp(req));
+  if (!rate.ok) {
+    const mins = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 60000));
+    return Response.json(
+      { ok: false, error: `Too many attempts. Try again in ${mins} minute${mins === 1 ? "" : "s"}.` },
+      { status: 429 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();
