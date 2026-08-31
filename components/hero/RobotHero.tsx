@@ -575,14 +575,14 @@ function AntennaNavbar({
             <AnimatePresence>
               {bubble && (
                 <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                  initial={{ opacity: 0, y: -6, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.95 }}
                   transition={{ duration: 0.18 }}
-                  className="absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(0,0,0,0.35)]"
+                  className="absolute top-full mt-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(0,0,0,0.35)]"
                 >
                   {bubble}
-                  <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-black" />
+                  <span className="absolute left-1/2 bottom-full -translate-x-1/2 border-4 border-transparent border-b-black" />
                 </motion.div>
               )}
             </AnimatePresence>
