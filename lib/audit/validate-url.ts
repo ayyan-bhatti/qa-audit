@@ -16,6 +16,8 @@ export const auditRequestSchema = z.object({
   url: z.string().trim().min(1, "Enter a URL").max(2048),
   /** Re-scan: skip the cached result and pay for a fresh Lighthouse run. */
   force: z.boolean().optional().default(false),
+  /** Free-audit email capture — optional so cached/re-scan calls still work. */
+  email: z.string().trim().email().max(200).optional(),
 });
 
 /** Normalize raw user input into an absolute http(s) URL, or throw. */

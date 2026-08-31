@@ -23,6 +23,14 @@ interface Fields {
 
 const EMPTY: Fields = { name: "", email: "", phone: "", website: "", message: "" };
 
+const TEST_TYPES = [
+  { id: "conversion", label: "Conversion & CRO" },
+  { id: "accessibility", label: "Accessibility deep-dive" },
+  { id: "seo", label: "SEO deep-dive" },
+  { id: "copy", label: "Copy & messaging" },
+  { id: "mobile", label: "Mobile UX" },
+] as const;
+
 function buildMailto(f: Fields): string {
   const subject = encodeURIComponent("Test my site manually");
   const body = encodeURIComponent(
@@ -41,19 +49,32 @@ export function LeadModal({
   const [state, setState] = useState<FormState>("form");
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [testTypes, setTestTypes] = useState<string[]>([]);
 
-  // Prefill the site + link the audit record from the visitor's last run.
+  // Prefill the site + email + link the audit record from the visitor's last run.
   useEffect(() => {
     if (!open) return;
     setState("form");
     setErrors({});
+    setTestTypes([]);
     try {
       const lastUrl = window.localStorage.getItem("siteauditor:lastUrl") ?? "";
-      setFields((f) => ({ ...f, website: f.website || lastUrl }));
+      const lastEmail = window.localStorage.getItem("siteauditor:lastEmail") ?? "";
+      setFields((f) => ({
+        ...f,
+        website: f.website || lastUrl,
+        email: f.email || lastEmail,
+      }));
     } catch {
       /* ignore */
     }
   }, [open]);
+
+  const toggleTestType = (id: string) => {
+    setTestTypes((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+  };
 
   const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFields((f) => ({ ...f, [key]: e.target.value }));
@@ -66,7 +87,15 @@ export function LeadModal({
       (typeof window !== "undefined" &&
         window.localStorage.getItem("siteauditor:lastAuditId")) ||
       "";
-    const parsed = leadSchema.safeParse({ ...fields, auditId });
+    const typeLabels = TEST_TYPES.filter((t) => testTypes.includes(t.id)).map(
+      (t) => t.label
+    );
+    const message = typeLabels.length
+      ? `Testing types: ${typeLabels.join(", ")}${
+          fields.message ? `\n\n${fields.message}` : ""
+        }`
+      : fields.message;
+    const parsed = leadSchema.safeParse({ ...fields, message, auditId });
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
       setErrors(
@@ -185,8 +214,36 @@ export function LeadModal({
               onChange={set("website")}
             />
           </Field>
+          <div>
+            <label className="mb-1.5 flex items-center justify-between text-sm font-medium text-fg-secondary">
+              <span>What do you want tested?</span>
+              <span className="text-xs font-normal text-fg-muted">Optional</span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {TEST_TYPES.map((t) => {
+                const active = testTypes.includes(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => toggleTestType(t.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                      active
+                        ? "border-brand/40 bg-brand/10 text-brand-ink"
+                        : "border-border bg-surface-1 text-fg-muted hover:text-fg"
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <Field
-            label="What do you want me to look at?"
+            label="Anything else?"
             htmlFor="lead-message"
             optional
             error={errors.message}
@@ -197,7 +254,7 @@ export function LeadModal({
               value={fields.message}
               onChange={set("message")}
               className="flex w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm ring-offset-background transition-colors placeholder:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              placeholder="Conversion, copy, a specific page…"
+              placeholder="A specific page, a deadline, anything we should know…"
             />
           </Field>
 
@@ -207,7 +264,7 @@ export function LeadModal({
             className="w-full"
             disabled={state === "submitting"}
           >
-            {state === "submitting" ? "Sending…" : "Send request — $19"}
+            {state === "submitting" ? "Sending…" : "Send request — $199"}
           </Button>
 
           <p className="text-center text-xs text-fg-muted">

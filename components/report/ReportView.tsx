@@ -1,11 +1,11 @@
-import Link from "next/link";
-import { ArrowLeft, ExternalLink, LinkIcon, TriangleAlert } from "lucide-react";
+import { ExternalLink, LinkIcon, TriangleAlert } from "lucide-react";
 
 import type { AuditRecord } from "@/lib/audit/types";
 import { ScorePanel } from "@/components/report/ScorePanel";
 import { FindingsList } from "@/components/report/FindingsList";
 import { SecurityBreakdown } from "@/components/report/SecurityBreakdown";
 import { ReportActions } from "@/components/report/ReportActions";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -27,13 +27,7 @@ export function ReportView({ record }: { record: AuditRecord }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-radial-fade" />
 
       <div className="relative mx-auto max-w-5xl px-6 pt-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted transition-colors hover:text-brand-ink"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Back to SiteAuditor
-        </Link>
+        <SiteHeader />
 
         {/* Header */}
         <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

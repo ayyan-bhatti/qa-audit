@@ -14,6 +14,7 @@ import {
 } from "@/lib/store/audit-store";
 import { runAudit } from "@/lib/audit/orchestrator";
 import type { ProgressEvent } from "@/lib/audit/types";
+import { createLead } from "@/lib/store/lead-store";
 
 // Node runtime (dns, cheerio, chrome-launcher, streaming). A real Lighthouse run
 // takes ~30s and can exceed a minute on a heavy page, so this route needs a host
@@ -37,6 +38,28 @@ function clientIp(req: NextRequest): string {
 
 function sse(event: ProgressEvent): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+}
+
+/** Free-audit email capture — best-effort, never blocks or fails the audit itself. */
+async function captureFreeAuditSignup(
+  email: string | undefined,
+  url: string,
+  auditId: string
+): Promise<void> {
+  if (!email) return;
+  try {
+    await createLead({
+      name: "",
+      email,
+      phone: "",
+      website: url,
+      message: "",
+      auditId,
+      kind: "free_audit",
+    });
+  } catch (err) {
+    console.error("[audit] free-audit signup capture failed:", err);
+  }
 }
 
 function singleEventStream(event: ProgressEvent): Response {
@@ -81,6 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!parsed.data.force) {
     const cached = await getCachedAudit(urlKey);
     if (cached) {
+      void captureFreeAuditSignup(parsed.data.email, parsed.data.url, cached.id);
       return singleEventStream({
         type: "done",
         id: cached.id,
@@ -120,6 +144,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         const record = await runAudit(url, { onProgress: send });
         await saveAudit(record);
         await cacheAuditUrl(record.urlKey, record.id);
+        await captureFreeAuditSignup(parsed.data.email, parsed.data.url, record.id);
         send({ type: "done", id: record.id, record });
       } catch (err) {
         const message =

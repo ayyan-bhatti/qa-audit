@@ -35,7 +35,9 @@ alter table public.audits enable row level security;
 -- (no policies: service role bypasses RLS; nobody else gets access)
 
 -- ---------------------------------------------------------------------------
--- leads — manual-review requests (populated in checkpoint 5).
+-- leads — manual-review requests AND free-audit email signups, split by
+-- `kind`. Free-audit signups are created with an empty `name` (that form
+-- only asks for email + site).
 -- ---------------------------------------------------------------------------
 create table if not exists public.leads (
   id         uuid primary key default gen_random_uuid(),
@@ -47,12 +49,30 @@ create table if not exists public.leads (
   audit_id   text references public.audits(id) on delete set null,
   status     text not null default 'new',   -- new | contacted | in progress | delivered
   notes      text,
+  kind       text not null default 'manual_review', -- manual_review | free_audit
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists leads_created_idx on public.leads (created_at desc);
 create index if not exists leads_status_idx  on public.leads (status);
+create index if not exists leads_kind_idx    on public.leads (kind);
 
 alter table public.leads enable row level security;
+-- (no policies: server-only access)
+
+-- ---------------------------------------------------------------------------
+-- page_views — one row per page load, for a simple "visits this week" count.
+-- Deliberately minimal: no cookies, no visitor identity, no uniques — just a
+-- raw hit count per path, insert-only.
+-- ---------------------------------------------------------------------------
+create table if not exists public.page_views (
+  id         bigint generated always as identity primary key,
+  path       text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists page_views_created_idx on public.page_views (created_at desc);
+
+alter table public.page_views enable row level security;
 -- (no policies: server-only access)

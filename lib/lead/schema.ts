@@ -9,6 +9,10 @@ export const LEAD_STATUSES = [
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+export const LEAD_KINDS = ["manual_review", "free_audit"] as const;
+
+export type LeadKind = (typeof LEAD_KINDS)[number];
+
 const optionalString = (max: number) =>
   z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -33,6 +37,7 @@ export interface LeadRecord {
   auditId: string | null;
   status: LeadStatus;
   notes: string | null;
+  kind: LeadKind;
   createdAt: string;
   updatedAt: string;
 }

@@ -114,7 +114,7 @@ export function useAuditRun() {
   const run = useCallback(
     async (
       url: string,
-      opts: { force?: boolean } = {}
+      opts: { force?: boolean; email?: string } = {}
     ): Promise<{ id: string; record: AuditRecord } | null> => {
       if (running.current) return null;
       running.current = true;
@@ -131,7 +131,11 @@ export function useAuditRun() {
         const res = await fetch("/api/audit", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url, force: opts.force ?? false }),
+          body: JSON.stringify({
+            url,
+            force: opts.force ?? false,
+            email: opts.email || undefined,
+          }),
         });
 
         if (!res.ok || !res.body) {

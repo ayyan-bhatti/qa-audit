@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 
 import "./globals.css";
+import { VisitPing } from "@/components/track/VisitPing";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -49,7 +50,10 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh bg-background font-sans">{children}</body>
+      <body className="min-h-dvh bg-background font-sans">
+        <VisitPing />
+        {children}
+      </body>
     </html>
   );
 }

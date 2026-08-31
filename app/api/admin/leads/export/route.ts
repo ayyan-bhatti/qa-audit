@@ -15,6 +15,7 @@ export async function GET(): Promise<Response> {
   const leads = await listLeads();
   const header = [
     "id",
+    "kind",
     "created_at",
     "name",
     "email",
@@ -28,6 +29,7 @@ export async function GET(): Promise<Response> {
   const rows = leads.map((l) =>
     [
       l.id,
+      l.kind,
       l.createdAt,
       l.name,
       l.email,

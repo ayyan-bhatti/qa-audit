@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import type { LeadInput, LeadRecord, LeadStatus } from "@/lib/lead/schema";
+import type { LeadInput, LeadKind, LeadRecord, LeadStatus } from "@/lib/lead/schema";
 
 // In-memory fallback (local dev without Supabase). Per-process only.
 const memLeads = new Map<string, LeadRecord>();
@@ -17,13 +17,21 @@ function rowToRecord(row: any): LeadRecord {
     auditId: row.audit_id ?? null,
     status: (row.status ?? "new") as LeadStatus,
     notes: row.notes ?? null,
+    kind: (row.kind ?? "manual_review") as LeadKind,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-/** Persist a lead. Returns the record, or null if persistence failed entirely. */
-export async function createLead(input: LeadInput): Promise<LeadRecord | null> {
+/**
+ * Persist a lead. Returns the record, or null if persistence failed entirely.
+ * `kind` defaults to "manual_review" (the $199 form); free-audit email
+ * capture passes "free_audit" explicitly and skips leadSchema validation
+ * (that form only collects email + site, no name).
+ */
+export async function createLead(
+  input: LeadInput & { kind?: LeadKind }
+): Promise<LeadRecord | null> {
   const now = new Date().toISOString();
   const base = {
     name: input.name,
@@ -34,6 +42,7 @@ export async function createLead(input: LeadInput): Promise<LeadRecord | null> {
     audit_id: input.auditId || null,
     status: "new" as LeadStatus,
     notes: null as string | null,
+    kind: input.kind ?? ("manual_review" as LeadKind),
   };
 
   const supabase = getSupabaseAdmin();

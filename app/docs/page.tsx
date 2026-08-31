@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = {
   title: "How scoring works",
@@ -30,13 +30,7 @@ export default function DocsPage() {
     <main className="relative min-h-dvh bg-background pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-radial-fade" />
       <div className="relative mx-auto max-w-3xl px-6 pt-10">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Back to SiteAuditor
-        </Link>
+        <SiteHeader />
 
         <p className="eyebrow mt-8">Docs</p>
         <h1 className="mt-3 text-h1">How scoring works</h1>

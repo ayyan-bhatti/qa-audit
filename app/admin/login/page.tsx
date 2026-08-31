@@ -5,6 +5,7 @@ import { Lock, AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
@@ -37,8 +38,11 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main className="relative flex min-h-dvh items-center justify-center px-6">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center px-6">
       <div className="pointer-events-none absolute inset-0 bg-grid opacity-[0.35]" />
+      <div className="relative mb-8">
+        <SiteHeader />
+      </div>
       <form
         onSubmit={onSubmit}
         className="relative w-full max-w-sm rounded-2xl border border-border bg-surface-1 p-8 shadow-elev-2"

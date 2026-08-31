@@ -21,6 +21,10 @@ function looksLikeUrl(raw: string): boolean {
   }
 }
 
+function looksLikeEmail(raw: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim());
+}
+
 const CHECKLIST = [
   { icon: Gauge, label: "Performance" },
   { icon: Accessibility, label: "Accessibility" },
@@ -33,6 +37,7 @@ export function AuditSection() {
   const { status, steps, error, partial, elapsedMs, typicalMs, run, reset } =
     useAuditRun();
   const [value, setValue] = useState("");
+  const [email, setEmail] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
   const busy = status === "running";
@@ -43,14 +48,19 @@ export function AuditSection() {
       setLocalError("Enter a valid website URL, e.g. example.com");
       return;
     }
+    if (!looksLikeEmail(email)) {
+      setLocalError("Enter your email to get the free audit");
+      return;
+    }
     setLocalError(null);
-    // Remember the URL so the manual-review form can prefill it.
+    // Remember the URL + email so the manual-review form can prefill them.
     try {
       window.localStorage.setItem("siteauditor:lastUrl", value.trim());
+      window.localStorage.setItem("siteauditor:lastEmail", email.trim());
     } catch {
       /* ignore */
     }
-    const outcome = await run(value.trim(), { force });
+    const outcome = await run(value.trim(), { force, email: email.trim() });
     if (outcome) {
       try {
         window.localStorage.setItem("siteauditor:lastAuditId", outcome.id);
@@ -95,34 +105,55 @@ export function AuditSection() {
 
           <form
             onSubmit={handleSubmit}
-            className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-3 sm:flex-row"
+            className="mx-auto mt-8 flex w-full max-w-xl flex-col gap-3"
           >
-            <Input
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              placeholder="yourwebsite.com"
-              value={value}
-              disabled={busy}
-              onChange={(e) => {
-                setValue(e.target.value);
-                if (localError) setLocalError(null);
-                if (status === "error") reset();
-              }}
-              aria-label="Website URL to audit"
-              aria-invalid={!!shownError}
-              className="h-12 flex-1 text-base"
-            />
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Input
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                placeholder="yourwebsite.com"
+                value={value}
+                disabled={busy}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  if (localError) setLocalError(null);
+                  if (status === "error") reset();
+                }}
+                aria-label="Website URL to audit"
+                aria-invalid={!!shownError}
+                className="h-12 flex-1 text-base"
+              />
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="you@email.com"
+                value={email}
+                disabled={busy}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (localError) setLocalError(null);
+                  if (status === "error") reset();
+                }}
+                aria-label="Your email"
+                aria-invalid={!!shownError}
+                className="h-12 flex-1 text-base"
+              />
+            </div>
             <Button
               type="submit"
               variant="brand"
               size="lg"
-              className="shrink-0"
+              className="w-full"
               disabled={busy}
             >
               <ScanSearch className="h-4 w-4" aria-hidden />
               {busy ? "Auditing…" : "Run Free Audit"}
             </Button>
+            <p className="text-xs text-fg-muted">
+              Just so we know who&apos;s testing what — no spam, ever.
+            </p>
           </form>
 
           {/* Failure is stated plainly with a way forward — never a fake score. */}

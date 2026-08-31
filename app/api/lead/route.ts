@@ -40,6 +40,7 @@ export async function POST(req: Request): Promise<Response> {
       auditId: input.auditId || null,
       status: "new",
       notes: null,
+      kind: "manual_review",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

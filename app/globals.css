@@ -140,7 +140,10 @@
      Uses brand-ink, not brand: this is small uppercase text at ~11px, the
      single worst case for the neon accent's contrast. */
   .eyebrow {
-    @apply inline-flex items-center gap-2 font-mono text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-brand-ink;
+    /* flex, not inline-flex: this sits above a heading as its own line, and
+       inline-flex was letting it glue onto the end of a preceding inline
+       sibling (e.g. a header link) instead of wrapping. */
+    @apply flex w-fit items-center gap-2 font-mono text-[0.72rem] font-semibold uppercase tracking-[0.2em] text-brand-ink;
   }
   .eyebrow-muted {
     @apply text-muted-foreground;

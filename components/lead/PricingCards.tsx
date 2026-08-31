@@ -25,12 +25,13 @@ const FREE = {
 
 const MANUAL = {
   name: "Manual review",
-  price: "$19",
+  price: "$199",
   cadence: "one-time",
   icon: UserRoundCheck,
   features: [
     "Everything in Free, reviewed by a person",
     "Hand-checked UX, copy & conversion issues automated tools miss",
+    "Pick which tests matter most — conversion, accessibility, SEO, copy, mobile",
     "Written report emailed back within 48 hours",
     "Direct follow-up questions answered",
   ],
