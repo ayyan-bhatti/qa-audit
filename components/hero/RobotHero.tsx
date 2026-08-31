@@ -4,7 +4,8 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { PiShoppingBagBold } from "react-icons/pi";
 
 class HeartCurve extends THREE.Curve<THREE.Vector3> {
@@ -492,6 +493,43 @@ function AntennaNavbar({
   const { scrollY } = useScroll();
   const lineOpacity = useTransform(scrollY, [0, 50], [1, 0]);
 
+  // A little brand-personality easter egg doubling as the (deliberately
+  // unlinked) way into /admin: one click says hi, four quick clicks in a row
+  // opens the admin login.
+  const router = useRouter();
+  const [bubble, setBubble] = useState<string | null>(null);
+  const clickCountRef = useRef(0);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+      if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    };
+  }, []);
+
+  const handleLogoClick = () => {
+    clickCountRef.current += 1;
+    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+
+    if (clickCountRef.current >= 4) {
+      clickCountRef.current = 0;
+      setBubble(null);
+      router.push("/admin/login");
+      return;
+    }
+
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    setBubble("I'm Free Site Auditor \u{1F916}");
+    bubbleTimerRef.current = setTimeout(() => setBubble(null), 1600);
+
+    // A pause of more than ~700ms between clicks starts the count over.
+    clickTimerRef.current = setTimeout(() => {
+      clickCountRef.current = 0;
+    }, 700);
+  };
+
   return (
     <nav className="sticky top-0 z-50 w-full pt-8 px-8 pointer-events-none">
       <div className="w-full max-w-[1400px] mx-auto flex flex-col relative pointer-events-auto">
@@ -521,7 +559,33 @@ function AntennaNavbar({
             ))}
           </div>
 
-          <div className="hidden lg:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center justify-center pointer-events-auto cursor-pointer group z-10">
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="SiteAuditor"
+            onClick={handleLogoClick}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleLogoClick();
+              }
+            }}
+            className="hidden lg:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center justify-center pointer-events-auto cursor-pointer group z-10 focus:outline-none"
+          >
+            <AnimatePresence>
+              {bubble && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(0,0,0,0.35)]"
+                >
+                  {bubble}
+                  <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-black" />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="relative flex items-center justify-center h-12 w-16">
               <div className="absolute left-2 w-1.5 h-4 bg-zinc-300 rounded-l-md transition-transform duration-300 group-hover:-translate-x-1" />
               <div className="absolute right-2 w-1.5 h-4 bg-zinc-300 rounded-r-md transition-transform duration-300 group-hover:translate-x-1" />

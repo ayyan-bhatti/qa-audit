@@ -21,7 +21,13 @@ import { ModuleCard } from "@/components/report/ModuleCard";
 
 type DesktopStatus = "idle" | "loading" | "ready" | "unavailable";
 
-export function ScorePanel({ record }: { record: AuditRecord }) {
+export function ScorePanel({
+  record,
+  initialStrategy = "mobile",
+}: {
+  record: AuditRecord;
+  initialStrategy?: Strategy;
+}) {
   const router = useRouter();
   /**
    * Retry for a module that couldn't be measured. There's no per-module rerun
@@ -40,10 +46,10 @@ export function ScorePanel({ record }: { record: AuditRecord }) {
     }
   };
 
-  const [strategy, setStrategy] = useState<Strategy>("mobile");
+  const [strategy, setStrategy] = useState<Strategy>(initialStrategy);
   const [desktop, setDesktop] = useState<StrategyResult | null>(record.desktop ?? null);
   const [desktopStatus, setDesktopStatus] = useState<DesktopStatus>(
-    record.desktop ? "ready" : "idle"
+    record.desktop ? "ready" : initialStrategy === "desktop" ? "unavailable" : "idle"
   );
 
   const loadDesktop = async () => {

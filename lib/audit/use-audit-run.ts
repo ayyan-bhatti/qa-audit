@@ -114,7 +114,11 @@ export function useAuditRun() {
   const run = useCallback(
     async (
       url: string,
-      opts: { force?: boolean; email?: string } = {}
+      opts: {
+        force?: boolean;
+        email?: string;
+        device?: "mobile" | "desktop" | "both";
+      } = {}
     ): Promise<{ id: string; record: AuditRecord } | null> => {
       if (running.current) return null;
       running.current = true;
@@ -135,6 +139,7 @@ export function useAuditRun() {
             url,
             force: opts.force ?? false,
             email: opts.email || undefined,
+            device: opts.device ?? "mobile",
           }),
         });
 

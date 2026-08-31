@@ -103,7 +103,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Re-scan button: skip the cache and pay for a fresh run.
   if (!parsed.data.force) {
     const cached = await getCachedAudit(urlKey);
-    if (cached) {
+    // A "mobile"-only cached hit doesn't satisfy a desktop/both request — it
+    // has no desktop data, so fall through to a fresh run in that case.
+    if (cached && (parsed.data.device === "mobile" || cached.desktop)) {
       void captureFreeAuditSignup(parsed.data.email, parsed.data.url, cached.id);
       return singleEventStream({
         type: "done",
@@ -141,7 +143,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         }
       };
       try {
-        const record = await runAudit(url, { onProgress: send });
+        const record = await runAudit(url, {
+          onProgress: send,
+          includeDesktop: parsed.data.device !== "mobile",
+        });
         await saveAudit(record);
         await cacheAuditUrl(record.urlKey, record.id);
         await captureFreeAuditSignup(parsed.data.email, parsed.data.url, record.id);

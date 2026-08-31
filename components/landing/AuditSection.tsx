@@ -2,8 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ScanSearch, AlertCircle, ShieldCheck, Gauge, Search, Accessibility } from "lucide-react";
+import {
+  ScanSearch,
+  AlertCircle,
+  ShieldCheck,
+  Gauge,
+  Search,
+  Accessibility,
+  Smartphone,
+  Monitor,
+  Layers,
+} from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/ui/motion";
@@ -32,12 +43,21 @@ const CHECKLIST = [
   { icon: ShieldCheck, label: "Security" },
 ];
 
+type Device = "mobile" | "desktop" | "both";
+
+const DEVICE_OPTIONS: { id: Device; label: string; icon: typeof Smartphone }[] = [
+  { id: "mobile", label: "Mobile", icon: Smartphone },
+  { id: "desktop", label: "Desktop", icon: Monitor },
+  { id: "both", label: "Both", icon: Layers },
+];
+
 export function AuditSection() {
   const router = useRouter();
   const { status, steps, error, partial, elapsedMs, typicalMs, run, reset } =
     useAuditRun();
   const [value, setValue] = useState("");
   const [email, setEmail] = useState("");
+  const [device, setDevice] = useState<Device>("mobile");
   const [localError, setLocalError] = useState<string | null>(null);
 
   const busy = status === "running";
@@ -60,14 +80,18 @@ export function AuditSection() {
     } catch {
       /* ignore */
     }
-    const outcome = await run(value.trim(), { force, email: email.trim() });
+    const outcome = await run(value.trim(), { force, email: email.trim(), device });
     if (outcome) {
       try {
         window.localStorage.setItem("siteauditor:lastAuditId", outcome.id);
       } catch {
         /* ignore */
       }
-      router.push(`/report/${outcome.id}`);
+      // "Desktop" opens straight to the desktop tab (data for both was fetched
+      // up front); "both" still opens on mobile — the toggle just has desktop
+      // ready instantly instead of loading on click.
+      const query = device === "desktop" ? "?view=desktop" : "";
+      router.push(`/report/${outcome.id}${query}`);
     }
   };
 
@@ -141,6 +165,37 @@ export function AuditSection() {
                 className="h-12 flex-1 text-base"
               />
             </div>
+
+            <div
+              role="radiogroup"
+              aria-label="Device to audit"
+              className="flex items-center justify-center gap-2"
+            >
+              {DEVICE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = device === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={busy}
+                    onClick={() => setDevice(opt.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-60",
+                      active
+                        ? "border-brand/40 bg-brand/10 text-brand-ink"
+                        : "border-border bg-surface-1 text-fg-muted hover:text-fg"
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <Button
               type="submit"
               variant="brand"

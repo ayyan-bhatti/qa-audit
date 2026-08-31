@@ -18,6 +18,9 @@ export const auditRequestSchema = z.object({
   force: z.boolean().optional().default(false),
   /** Free-audit email capture — optional so cached/re-scan calls still work. */
   email: z.string().trim().email().max(200).optional(),
+  /** Which Lighthouse strategy to surface. "desktop"/"both" also run desktop
+   *  up front instead of leaving it for the report page's on-demand toggle. */
+  device: z.enum(["mobile", "desktop", "both"]).optional().default("mobile"),
 });
 
 /** Normalize raw user input into an absolute http(s) URL, or throw. */

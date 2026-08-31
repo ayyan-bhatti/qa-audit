@@ -82,7 +82,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="relative w-full max-w-lg rounded-2xl border border-border bg-surface-1 shadow-elev-3 focus:outline-none"
+        className="relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl border border-border bg-surface-1 shadow-elev-3 focus:outline-none"
       >
         <button
           type="button"
@@ -92,7 +92,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <div className="p-6 sm:p-8">
+        <div className="overflow-y-auto p-6 sm:p-8">
           <h2 id={titleId} className="text-h3">
             {title}
           </h2>

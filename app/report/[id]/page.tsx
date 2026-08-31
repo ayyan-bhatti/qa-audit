@@ -33,11 +33,14 @@ export async function generateMetadata({
 
 export default async function ReportPage({
   params,
+  searchParams,
 }: {
   params: { id: string };
+  searchParams: { view?: string };
 }) {
   if (!isValidAuditId(params.id)) notFound();
   const record = await getAudit(params.id);
   if (!record) notFound();
-  return <ReportView record={record} />;
+  const initialStrategy = searchParams.view === "desktop" ? "desktop" : "mobile";
+  return <ReportView record={record} initialStrategy={initialStrategy} />;
 }

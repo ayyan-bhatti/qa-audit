@@ -97,9 +97,12 @@
   * {
     @apply border-border;
   }
-  html {
-    scroll-behavior: smooth;
-  }
+  /* Deliberately no global `scroll-behavior: smooth` — it hijacked hash-anchor
+     navigation between routes (e.g. footer → /docs#privacy), animating a
+     scroll on a page still hydrating and leaving the browser's scroll history
+     inconsistent (Back landed at the top instead of restoring position).
+     In-page smooth scrolling is done explicitly in JS via
+     `scrollIntoView({ behavior: "smooth" })` where it's actually wanted. */
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";

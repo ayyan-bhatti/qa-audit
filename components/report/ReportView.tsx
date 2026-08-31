@@ -1,6 +1,6 @@
 import { ExternalLink, LinkIcon, TriangleAlert } from "lucide-react";
 
-import type { AuditRecord } from "@/lib/audit/types";
+import type { AuditRecord, Strategy } from "@/lib/audit/types";
 import { ScorePanel } from "@/components/report/ScorePanel";
 import { FindingsList } from "@/components/report/FindingsList";
 import { SecurityBreakdown } from "@/components/report/SecurityBreakdown";
@@ -17,7 +17,13 @@ function formatDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-export function ReportView({ record }: { record: AuditRecord }) {
+export function ReportView({
+  record,
+  initialStrategy = "mobile",
+}: {
+  record: AuditRecord;
+  initialStrategy?: Strategy;
+}) {
   const lighthouseDown = record.sources.pagespeed === "unavailable";
   // Fall back to completedAt for records written before lastCheckedAt existed.
   const checkedAt = record.lastCheckedAt ?? record.completedAt;
@@ -69,7 +75,7 @@ export function ReportView({ record }: { record: AuditRecord }) {
 
         {/* Scores */}
         <div className="mt-8">
-          <ScorePanel record={record} />
+          <ScorePanel record={record} initialStrategy={initialStrategy} />
         </div>
 
         {/* Body */}
