@@ -153,12 +153,13 @@ export function ScorePanel({
         </div>
       </div>
 
-      {strategy === "desktop" && desktopStatus === "unavailable" ? (
-        <p className="py-8 text-center text-sm text-fg-muted">
-          Desktop Lighthouse scores are unavailable for this run. Mobile results
-          are shown by default.
+      {strategy === "desktop" && desktopStatus === "unavailable" && (
+        <p className="mb-6 rounded-xl border border-border bg-surface-2 px-4 py-3 text-center text-sm text-fg-muted">
+          Desktop Lighthouse scores are unavailable for this run — showing
+          mobile below instead.
         </p>
-      ) : strategy === "desktop" && desktopStatus === "loading" ? (
+      )}
+      {strategy === "desktop" && desktopStatus === "loading" ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           <ScoreGauge value={null} pending size={140} strokeWidth={11} />
           <p className="text-sm font-medium text-fg-secondary">

@@ -230,12 +230,17 @@ export async function runAudit(
 
   // Desktop means a second full Chrome run. Off by default and run last — the
   // report offers it on demand rather than doubling every audit's cost up front.
-  const desktopOutcome = includeDesktop
-    ? await settle(
-        "lighthouse:desktop",
-        runLighthouse(href, "desktop", 120_000)
-      )
-    : null;
+  // Skipped entirely if mobile already failed: whatever made this site
+  // unreachable/too-slow for headless Chrome applies just as much to the
+  // desktop pass, so trying anyway just spends another ~120s failing the same
+  // way — turning an honest ~120s failure into a pointless ~240s one.
+  const desktopOutcome =
+    includeDesktop && pagespeedStatus === "ok"
+      ? await settle(
+          "lighthouse:desktop",
+          runLighthouse(href, "desktop", 120_000)
+        )
+      : null;
   const desktop: StrategyResult | null = desktopOutcome
     ? desktopOutcome.result
     : null;
