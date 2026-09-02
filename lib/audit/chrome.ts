@@ -9,9 +9,14 @@
  * Two invariants this file exists to guarantee:
  *   1. Chrome is ALWAYS killed, including on throw — a leaked headless Chrome
  *      pins ~400MB and a few of them take the box down.
- *   2. Only one Chrome runs at a time. Lighthouse is CPU-bound and its
- *      performance score is a measurement of the machine as much as the site;
- *      concurrent runs make every score wrong, not just slow.
+ *   2. At most `env.maxConcurrentChrome` Chromes run at a time. Lighthouse is
+ *      CPU-bound and its performance score is somewhat a measurement of the
+ *      machine as much as the site, so unbounded concurrency would make
+ *      every score noisier — but a hard limit of exactly 1 (the original
+ *      design) meant one slow or hung audit serialized every other
+ *      visitor's request behind it, which only became visible once this
+ *      stopped being single-user local testing and started getting real
+ *      concurrent traffic.
  */
 
 import { launch, type LaunchedChrome } from "chrome-launcher";
@@ -55,9 +60,26 @@ function baseFlags(): string[] {
   return flags;
 }
 
-// A promise chain used as a mutex: each caller awaits the previous run's
-// settlement before launching. Serializes across the whole process.
-let queue: Promise<unknown> = Promise.resolve();
+// A counting semaphore bounding concurrent Chrome instances across the whole
+// process. `active` tracks how many are currently running; callers past the
+// limit queue on the oldest in-flight slot's promise.
+let active = 0;
+const waiters: (() => void)[] = [];
+
+async function acquireSlot(): Promise<void> {
+  if (active < env.maxConcurrentChrome) {
+    active++;
+    return;
+  }
+  await new Promise<void>((resolve) => waiters.push(resolve));
+  active++;
+}
+
+function releaseSlot(): void {
+  active--;
+  const next = waiters.shift();
+  if (next) next();
+}
 
 async function launchChrome(): Promise<LaunchedChrome> {
   try {
@@ -79,11 +101,13 @@ async function launchChrome(): Promise<LaunchedChrome> {
 }
 
 /**
- * Runs `fn` against a freshly launched Chrome, serialized against every other
- * caller, and tears the browser down no matter how `fn` exits.
+ * Runs `fn` against a freshly launched Chrome — bounded to
+ * `env.maxConcurrentChrome` concurrent instances, queueing past that — and
+ * tears the browser down no matter how `fn` exits.
  */
-export function withChrome<T>(fn: (port: number) => Promise<T>): Promise<T> {
-  const run = queue.then(async () => {
+export async function withChrome<T>(fn: (port: number) => Promise<T>): Promise<T> {
+  await acquireSlot();
+  try {
     const chrome = await launchChrome();
     try {
       return await fn(chrome.port);
@@ -95,10 +119,9 @@ export function withChrome<T>(fn: (port: number) => Promise<T>): Promise<T> {
         /* already dead, or unkillable — nothing useful to do here */
       }
     }
-  });
-
-  // Keep the chain alive even when this run rejects, so one failure doesn't
-  // permanently wedge the queue for every subsequent audit.
-  queue = run.catch(() => {});
-  return run;
+  } finally {
+    // Released even if launchChrome() itself threw, so a launch failure
+    // can't leak a permanently-held slot.
+    releaseSlot();
+  }
 }

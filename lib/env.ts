@@ -29,6 +29,15 @@ export const env = {
    */
   auditCacheTtlHours: num("AUDIT_CACHE_TTL_HOURS", 24),
 
+  /**
+   * How many headless Chrome instances may run at once. Each pins ~400MB;
+   * keep this in line with the host's available RAM. Was hardcoded to 1
+   * (fully serialized) — fine for solo testing, but under real concurrent
+   * traffic one slow/failing audit blocked every other visitor's request.
+   * 2 is a conservative bump, not a guess at the host's actual headroom.
+   */
+  maxConcurrentChrome: num("MAX_CONCURRENT_CHROME", 2),
+
   supabaseUrl: opt("SUPABASE_URL") ?? opt("NEXT_PUBLIC_SUPABASE_URL"),
   supabaseServiceRoleKey: opt("SUPABASE_SERVICE_ROLE_KEY"),
 
