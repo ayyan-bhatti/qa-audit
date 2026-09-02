@@ -137,6 +137,18 @@ export default function DocsPage() {
           </p>
         </Section>
 
+        <Section id="site-details" title="Site details">
+          <p>
+            Below the score, every report also includes free extra detail that
+            doesn&apos;t factor into the 0–100 number: your meta title and
+            description as search engines see them, whether a social preview
+            image is set, robots.txt and sitemap reachability, your SSL
+            certificate&apos;s issuer and expiry date, and a best-effort guess
+            at the CMS/framework/analytics tools in use. It&apos;s purely
+            informational — useful context, not a graded category.
+          </p>
+        </Section>
+
         <Section id="privacy" title="Privacy">
           <p>
             Audits are anonymous — there are no accounts and no tracking. We store

@@ -4,6 +4,7 @@ import type { AuditRecord, Strategy } from "@/lib/audit/types";
 import { ScorePanel } from "@/components/report/ScorePanel";
 import { FindingsList } from "@/components/report/FindingsList";
 import { SecurityBreakdown } from "@/components/report/SecurityBreakdown";
+import { SiteInfoCard } from "@/components/report/SiteInfoCard";
 import { ReportActions } from "@/components/report/ReportActions";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
@@ -101,6 +102,7 @@ export function ReportView({
 
           <aside className="space-y-6">
             <SecurityBreakdown security={record.security} />
+            <SiteInfoCard siteInfo={record.siteInfo} />
 
             {record.screenshot && (
               <div className="overflow-hidden rounded-2xl border border-border bg-surface-1 p-4 shadow-elev-1">
@@ -144,6 +146,9 @@ export function ReportView({
                 <li>Lighthouse (local): {record.sources.pagespeed}</li>
                 <li>Security headers: {record.sources.security}</li>
                 <li>Broken links: {record.sources.links}</li>
+                {record.sources.siteInfo && (
+                  <li>Site details: {record.sources.siteInfo}</li>
+                )}
               </ul>
             </div>
           </aside>

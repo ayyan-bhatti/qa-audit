@@ -2,6 +2,7 @@ import { generateAuditId } from "@/lib/audit/id";
 import { runLighthouse } from "@/lib/audit/lighthouse";
 import { runSecurity } from "@/lib/audit/security";
 import { runBrokenLinks } from "@/lib/audit/broken-links";
+import { runSiteInfo } from "@/lib/audit/site-info";
 import { auditCacheKey } from "@/lib/audit/cache-key";
 import { calculateOverall, verdictFor } from "@/lib/scoring/calculate-score";
 import { sortFindings } from "@/lib/audit/findings";
@@ -13,6 +14,7 @@ import type {
   LinksResult,
   ProgressEvent,
   SecurityResult,
+  SiteInfoResult,
   SourceStatus,
   StrategyResult,
 } from "@/lib/audit/types";
@@ -109,6 +111,11 @@ export async function runAudit(
    */
   const securityP = track("security", runSecurity(href, 15_000));
   const linksP = track("links", runBrokenLinks(href));
+  // Extra free detail (meta tags, robots/sitemap, TLS, tech stack) — fast
+  // enough to ride along in this same phase. No dedicated progress step: it's
+  // supplementary, not part of the core "watch it work" narrative, so it just
+  // shows up whenever the finished record does.
+  const siteInfoP = runSiteInfo(href);
 
   const findings: Finding[] = [];
 
@@ -154,6 +161,18 @@ export async function runAudit(
   } else {
     links = { status: "unavailable", checked: 0, broken: [] };
     linksStatus = "unavailable";
+  }
+
+  // --- Extra site info (meta/robots/SSL/tech-stack) ---
+  let siteInfo: SiteInfoResult | undefined;
+  let siteInfoStatus: SourceStatus;
+  const siteInfoR = await settle("site-info", siteInfoP);
+  if (siteInfoR) {
+    siteInfo = siteInfoR.result;
+    findings.push(...siteInfoR.findings);
+    siteInfoStatus = siteInfoR.result.status;
+  } else {
+    siteInfoStatus = "unavailable";
   }
 
   // --- Phase 2: Lighthouse (performance / accessibility / SEO + best practices)
@@ -275,11 +294,13 @@ export async function runAudit(
     desktop,
     security,
     links,
+    siteInfo,
     findings: sortFindings(findings),
     sources: {
       pagespeed: pagespeedStatus,
       security: securityStatus,
       links: linksStatus,
+      siteInfo: siteInfoStatus,
     },
     verdict,
   };

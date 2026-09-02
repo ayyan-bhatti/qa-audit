@@ -30,7 +30,7 @@ export interface Finding {
   howToFix?: string;
   /** 0..1 sort weight — higher means fix sooner. */
   impact: number;
-  source: "lighthouse" | "security" | "links";
+  source: "lighthouse" | "security" | "links" | "site-info";
 }
 
 export interface MetricValue {
@@ -82,6 +82,47 @@ export interface LinksResult {
   broken: BrokenLink[];
 }
 
+export interface MetaInfo {
+  title: string | null;
+  titleLength: number;
+  description: string | null;
+  descriptionLength: number;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImage: string | null;
+  twitterCard: string | null;
+  canonical: string | null;
+  favicon: boolean;
+}
+
+export interface RobotsInfo {
+  robotsTxtPresent: boolean;
+  robotsTxtBlocksAll: boolean;
+  sitemapPresent: boolean;
+  sitemapUrl: string | null;
+}
+
+export interface SslInfo {
+  /** False if the TLS handshake itself couldn't be probed (e.g. plain HTTP site). */
+  checked: boolean;
+  valid: boolean;
+  issuer: string | null;
+  validTo: string | null;
+  daysUntilExpiry: number | null;
+}
+
+export interface TechStackInfo {
+  detected: string[];
+}
+
+export interface SiteInfoResult {
+  status: SourceStatus;
+  meta: MetaInfo;
+  robots: RobotsInfo;
+  ssl: SslInfo;
+  techStack: TechStackInfo;
+}
+
 export interface StrategyResult {
   overallScore: number | null;
   categories: CategorySet;
@@ -125,12 +166,16 @@ export interface AuditRecord {
 
   security: SecurityResult;
   links: LinksResult;
+  /** Optional: records written before this existed won't have it. */
+  siteInfo?: SiteInfoResult;
   findings: Finding[];
 
   sources: {
     pagespeed: SourceStatus;
     security: SourceStatus;
     links: SourceStatus;
+    /** Optional for the same before-it-existed reason as siteInfo above. */
+    siteInfo?: SourceStatus;
   };
 
   verdict: string;
