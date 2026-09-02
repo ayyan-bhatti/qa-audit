@@ -63,9 +63,14 @@ async function loadDesktopConfig(): Promise<unknown> {
 }
 
 /**
- * Wraps the run in our own deadline. Lighthouse has internal per-phase limits
- * (`maxWaitForLoad`), but a wedged Chrome can still hang past all of them, and
- * an audit that never returns is worse than one that fails.
+ * Bounds how long THIS function's own promise waits before giving up on the
+ * caller's behalf. `withChrome` (below) is passed this same timeout and is
+ * what actually guarantees the Chrome process gets killed and its
+ * concurrency slot freed on a hang — that must live inside `withChrome`,
+ * since a timeout out here only stops US from waiting, it can't reach in and
+ * clean up a still-running inner promise. This wrapper exists so a caller of
+ * `runLighthouse` gets a timely rejection even in the (should be impossible)
+ * case the two timeouts somehow drift out of sync.
  */
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -150,7 +155,7 @@ export async function runLighthouse(
         }
 
         return parseLhr(runnerResult.lhr);
-      }),
+      }, timeoutMs),
       timeoutMs
     );
   } catch (err) {

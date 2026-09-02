@@ -48,6 +48,10 @@ const nextConfig = {
     ];
   },
   experimental: {
+    // instrumentation.ts defaults to OFF in this Next version — without this
+    // flag its register() (the global uncaughtException/unhandledRejection
+    // handlers) would silently never run.
+    instrumentationHook: true,
     // Ensure the OG font ships with the serverless bundle for the image route.
     outputFileTracingIncludes: {
       "/report/[id]/opengraph-image": ["./assets/og/**"],

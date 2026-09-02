@@ -81,6 +81,31 @@ function releaseSlot(): void {
   if (next) next();
 }
 
+/**
+ * Races `p` against a timer WITHOUT cancelling `p` itself — `p` keeps running
+ * in the background even after this rejects. That's fine (even necessary) for
+ * a caller that just wants to stop waiting, but it means a timeout alone can
+ * never be the thing that frees a held resource. See `withChrome` below for
+ * why that distinction matters here specifically.
+ */
+function raceTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(onTimeout()), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
+
+const LAUNCH_TIMEOUT_MS = 30_000;
+
 async function launchChrome(): Promise<LaunchedChrome> {
   try {
     return await launch({
@@ -104,24 +129,48 @@ async function launchChrome(): Promise<LaunchedChrome> {
  * Runs `fn` against a freshly launched Chrome — bounded to
  * `env.maxConcurrentChrome` concurrent instances, queueing past that — and
  * tears the browser down no matter how `fn` exits.
+ *
+ * `timeoutMs` bounds `fn` itself, enforced IN HERE rather than left to the
+ * caller. That distinction is the whole point: a caller-side timeout (e.g.
+ * `Promise.race` in lighthouse.ts) stops the caller from waiting, but does
+ * nothing to free this function's Chrome instance or concurrency slot if
+ * `fn` never actually returns — a single genuinely hung run would then
+ * permanently pin one slot forever, and with a small concurrency limit,
+ * a small number of hangs is enough to wedge every future audit behind a
+ * queue that never drains. Racing the timeout HERE, inside the same
+ * try/finally that kills Chrome and releases the slot, guarantees cleanup
+ * fires no matter how `fn` behaves.
  */
-export async function withChrome<T>(fn: (port: number) => Promise<T>): Promise<T> {
+export async function withChrome<T>(
+  fn: (port: number) => Promise<T>,
+  timeoutMs = 130_000
+): Promise<T> {
   await acquireSlot();
+  let chrome: LaunchedChrome | null = null;
   try {
-    const chrome = await launchChrome();
-    try {
-      return await fn(chrome.port);
-    } finally {
-      // Never let a teardown failure mask the real error from `fn`.
+    chrome = await raceTimeout(
+      launchChrome(),
+      LAUNCH_TIMEOUT_MS,
+      () => new ChromeLaunchError("chrome_launch_timeout", "Chrome took too long to start.")
+    );
+    const port = chrome.port;
+    return await raceTimeout(
+      fn(port),
+      timeoutMs,
+      () => new ChromeLaunchError("chrome_run_timeout", "Timed out waiting for Chrome.")
+    );
+  } finally {
+    if (chrome) {
+      // kill() is synchronous (sends a kill signal, doesn't wait for exit) —
+      // nothing here can hang. Just don't let a throw mask the real error.
       try {
-        await chrome.kill();
+        chrome.kill();
       } catch {
-        /* already dead, or unkillable — nothing useful to do here */
+        /* already dead, or unkillable — nothing more to do */
       }
     }
-  } finally {
-    // Released even if launchChrome() itself threw, so a launch failure
-    // can't leak a permanently-held slot.
+    // Released even if launchChrome() itself threw or timed out, so neither
+    // failure mode can leak a permanently-held slot.
     releaseSlot();
   }
 }
