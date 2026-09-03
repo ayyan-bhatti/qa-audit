@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { env } from "@/lib/env";
 import type { LeadInput, LeadKind, LeadRecord, LeadStatus } from "@/lib/lead/schema";
 
 // In-memory fallback (local dev without Supabase). Per-process only.
@@ -75,6 +76,11 @@ export async function createLead(
 
 /** True if `email` already has a free-audit lead on file — one free audit per email, for life. */
 export async function hasUsedFreeAudit(email: string): Promise<boolean> {
+  // The owner's own email never hits the cap — needed to test the tool
+  // against arbitrary sites without burning a one-time slot every time.
+  if (env.ownerEmail && email.toLowerCase() === env.ownerEmail.toLowerCase()) {
+    return false;
+  }
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { data, error } = await supabase
