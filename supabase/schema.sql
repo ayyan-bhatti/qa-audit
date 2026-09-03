@@ -76,3 +76,25 @@ create index if not exists page_views_created_idx on public.page_views (created_
 
 alter table public.page_views enable row level security;
 -- (no policies: server-only access)
+
+-- ---------------------------------------------------------------------------
+-- email_verifications — 6-digit codes proving a free-audit signup email is
+-- real and reachable, before the scan runs. `leads` (kind = 'free_audit')
+-- is what enforces one free audit per email for life; this table only
+-- backs the code-entry step itself.
+-- ---------------------------------------------------------------------------
+create table if not exists public.email_verifications (
+  id          uuid primary key default gen_random_uuid(),
+  email       text not null,
+  code        text not null,
+  attempts    int not null default 0,
+  consumed_at timestamptz,
+  expires_at  timestamptz not null,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists email_verifications_email_idx
+  on public.email_verifications (email, created_at desc);
+
+alter table public.email_verifications enable row level security;
+-- (no policies: server-only access)

@@ -97,3 +97,49 @@ export async function checkLoginRateLimit(ip: string): Promise<RateResult> {
     limit: LOGIN_LIMIT,
   };
 }
+
+// --- Free-audit email verification: bounds how many codes/confirm attempts
+// one IP can trigger, on top of the per-email caps in verification-store.ts.
+const VERIFY_LIMIT = 10;
+const VERIFY_WINDOW = "1 h";
+const VERIFY_WINDOW_MS = 60 * 60 * 1000;
+
+let verifyUpstash: Ratelimit | null = null;
+function getVerifyUpstash(): Ratelimit | null {
+  if (!flags.hasUpstash) return null;
+  if (!verifyUpstash) {
+    verifyUpstash = new Ratelimit({
+      redis: new Redis({ url: env.upstashUrl!, token: env.upstashToken! }),
+      limiter: Ratelimit.slidingWindow(VERIFY_LIMIT, VERIFY_WINDOW),
+      prefix: "siteauditor:verify",
+      analytics: false,
+    });
+  }
+  return verifyUpstash;
+}
+
+const memVerifyHits = new Map<string, number[]>();
+
+/** 10 verification requests/confirms per IP per hour, sliding window. */
+export async function checkVerifyRateLimit(ip: string): Promise<RateResult> {
+  const rl = getVerifyUpstash();
+  if (rl) {
+    const r = await rl.limit(ip);
+    return { ok: r.success, remaining: r.remaining, resetAt: r.reset, limit: r.limit };
+  }
+
+  const now = Date.now();
+  const hits = (memVerifyHits.get(ip) ?? []).filter((t) => now - t < VERIFY_WINDOW_MS);
+  if (hits.length >= VERIFY_LIMIT) {
+    memVerifyHits.set(ip, hits);
+    return { ok: false, remaining: 0, resetAt: hits[0] + VERIFY_WINDOW_MS, limit: VERIFY_LIMIT };
+  }
+  hits.push(now);
+  memVerifyHits.set(ip, hits);
+  return {
+    ok: true,
+    remaining: VERIFY_LIMIT - hits.length,
+    resetAt: now + VERIFY_WINDOW_MS,
+    limit: VERIFY_LIMIT,
+  };
+}

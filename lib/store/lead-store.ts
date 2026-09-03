@@ -73,6 +73,28 @@ export async function createLead(
   return record;
 }
 
+/** True if `email` already has a free-audit lead on file — one free audit per email, for life. */
+export async function hasUsedFreeAudit(email: string): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("id")
+      .eq("kind", "free_audit")
+      .eq("email", email)
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      console.error("[lead-store] hasUsedFreeAudit failed:", error.message);
+      return false;
+    }
+    return !!data;
+  }
+  return [...memLeads.values()].some(
+    (l) => l.kind === "free_audit" && l.email === email
+  );
+}
+
 export async function listLeads(): Promise<LeadRecord[]> {
   const supabase = getSupabaseAdmin();
   if (supabase) {

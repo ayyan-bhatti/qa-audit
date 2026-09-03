@@ -14,7 +14,8 @@ import {
 } from "@/lib/store/audit-store";
 import { runAudit } from "@/lib/audit/orchestrator";
 import type { ProgressEvent } from "@/lib/audit/types";
-import { createLead } from "@/lib/store/lead-store";
+import { createLead, hasUsedFreeAudit } from "@/lib/store/lead-store";
+import { isRecentlyVerified } from "@/lib/store/verification-store";
 import { clientIp } from "@/lib/request-ip";
 
 // Node runtime (dns, cheerio, chrome-launcher, streaming). A real Lighthouse run
@@ -91,6 +92,30 @@ export async function POST(req: NextRequest): Promise<Response> {
     return Response.json({ error: "That URL couldn't be validated." }, { status: 400 });
   }
 
+  // Free-audit signups (email present) must have code-verified that email
+  // recently, and can't reuse an email that already has a free audit on
+  // file — checked before the cache/rate-limit paths so neither can be
+  // used to slip past the gate. Re-scans from the report page (no email)
+  // are unaffected.
+  const email = parsed.data.email?.toLowerCase();
+  if (email) {
+    if (!(await isRecentlyVerified(email))) {
+      return Response.json(
+        { error: "Verify your email before running the audit.", code: "email_not_verified" },
+        { status: 403 }
+      );
+    }
+    if (await hasUsedFreeAudit(email)) {
+      return Response.json(
+        {
+          error: "This email has already used its free audit. Request a $199 manual review for a deeper look.",
+          code: "already_used",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const urlKey = auditCacheKey(url);
 
   // Cached result for this normalized URL — served instantly, and checked before
@@ -101,7 +126,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // A "mobile"-only cached hit doesn't satisfy a desktop/both request — it
     // has no desktop data, so fall through to a fresh run in that case.
     if (cached && (parsed.data.device === "mobile" || cached.desktop)) {
-      void captureFreeAuditSignup(parsed.data.email, parsed.data.url, cached.id);
+      void captureFreeAuditSignup(email, parsed.data.url, cached.id);
       return singleEventStream({
         type: "done",
         id: cached.id,
@@ -144,7 +169,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         });
         await saveAudit(record);
         await cacheAuditUrl(record.urlKey, record.id);
-        await captureFreeAuditSignup(parsed.data.email, parsed.data.url, record.id);
+        await captureFreeAuditSignup(email, parsed.data.url, record.id);
         send({ type: "done", id: record.id, record });
       } catch (err) {
         const message =

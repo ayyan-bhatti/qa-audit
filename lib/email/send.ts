@@ -85,3 +85,29 @@ export async function sendLeadEmails(
 
   return { ownerNotified, requesterNotified, skipped: false };
 }
+
+/** Sends the 6-digit free-audit verification code. Returns false if Resend isn't configured or the send fails. */
+export async function sendVerificationCode(email: string, code: string): Promise<boolean> {
+  if (!flags.hasResend) return false;
+
+  const resend = new Resend(env.resendApiKey);
+  const html = `
+    <h2>Your SiteAuditor verification code</h2>
+    <p style="font-size: 32px; font-weight: 700; letter-spacing: 4px;">${esc(code)}</p>
+    <p>Enter this code to confirm your email and run your free audit. It expires in 10 minutes.</p>
+    <p>Didn't request this? You can ignore this email.</p>
+  `;
+
+  try {
+    const res = await resend.emails.send({
+      from: FROM,
+      to: email,
+      subject: `${code} is your SiteAuditor verification code`,
+      html,
+    });
+    return !res.error;
+  } catch (err) {
+    console.error("[email] verification code send failed:", err);
+    return false;
+  }
+}
