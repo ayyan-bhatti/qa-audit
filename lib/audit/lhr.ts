@@ -194,8 +194,13 @@ export function parseLhr(lhr: any): ParsedLhr {
       ? screenshotData
       : undefined;
 
+  const warnings: string[] | undefined =
+    Array.isArray(lhr.runWarnings) && lhr.runWarnings.length > 0
+      ? lhr.runWarnings.map(String)
+      : undefined;
+
   return {
-    result: { overallScore, categories, bestPractices, metrics, checkedCounts },
+    result: { overallScore, categories, bestPractices, metrics, checkedCounts, warnings },
     screenshot,
     findings,
   };

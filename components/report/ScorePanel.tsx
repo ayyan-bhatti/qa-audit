@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Smartphone, Monitor, Loader2 } from "lucide-react";
+import { Smartphone, Monitor, Loader2, AlertTriangle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useAuditRun } from "@/lib/audit/use-audit-run";
@@ -97,6 +97,12 @@ export function ScorePanel({
     overall = record.overallScore;
   }
   const metrics: MetricValue[] = showingDesktop ? desktop!.metrics : record.metrics;
+  // Lighthouse's own warning that this specific run may be unreliable — most
+  // often a page with a continuous animation/video loop that never goes idle,
+  // which can also drag metrics like Total Blocking Time to nonsensical
+  // values. Surfaced so a skewed score reads as "this page is unusual," not
+  // "this tool is broken."
+  const activeWarnings = showingDesktop ? desktop!.warnings : record.warnings;
   const verdict = verdictFor(overall);
   const overallColor = overall !== null ? getScoreColor(overall) : null;
 
@@ -153,6 +159,25 @@ export function ScorePanel({
         </div>
       </div>
 
+      {!!activeWarnings?.length && (
+        <div className="mb-6 flex items-start gap-2 rounded-xl border border-score-poor-ink/30 bg-score-poor-ink/5 px-4 py-3 text-left text-sm text-fg-secondary">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-score-poor-ink"
+            aria-hidden
+          />
+          <div>
+            <p className="font-medium text-fg">
+              Lighthouse flagged this run as unreliable
+            </p>
+            <p className="mt-0.5 text-fg-muted">
+              {activeWarnings[0]} This usually happens on pages with a
+              continuous animation, video, or 3D scene that never goes idle —
+              the score below may not reflect real-world performance.
+              Re-scanning won&apos;t change that for this kind of page.
+            </p>
+          </div>
+        </div>
+      )}
       {strategy === "desktop" && desktopStatus === "unavailable" && (
         <p className="mb-6 rounded-xl border border-border bg-surface-2 px-4 py-3 text-center text-sm text-fg-muted">
           Desktop Lighthouse scores are unavailable for this run — showing

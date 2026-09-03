@@ -181,6 +181,7 @@ export async function runAudit(
   let bestPractices: CategoryResult;
   let metrics: AuditRecord["metrics"];
   let checkedCounts: AuditRecord["checkedCounts"];
+  let warnings: AuditRecord["warnings"];
   let screenshot: string | undefined;
   let pagespeedStatus: SourceStatus;
 
@@ -215,6 +216,7 @@ export async function runAudit(
     bestPractices = lighthouseR.result.bestPractices;
     metrics = lighthouseR.result.metrics;
     checkedCounts = lighthouseR.result.checkedCounts;
+    warnings = lighthouseR.result.warnings;
     screenshot = lighthouseR.screenshot;
     pagespeedStatus = "ok";
     findings.push(...lighthouseR.findings);
@@ -290,6 +292,7 @@ export async function runAudit(
     bestPractices,
     metrics,
     checkedCounts,
+    warnings,
     screenshot,
     desktop,
     security,

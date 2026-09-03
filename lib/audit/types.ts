@@ -134,6 +134,16 @@ export interface StrategyResult {
    * Optional so records stored before this existed still parse.
    */
   checkedCounts?: Partial<Record<FindingCategory, number>>;
+  /**
+   * Lighthouse's own `runWarnings` — e.g. "the page loaded too slowly to
+   * finish within the time limit." Surfaced verbatim rather than dropped:
+   * a page with a continuous animation/video loop (common on 3D/WebGL
+   * landing pages) can produce a technically-real but wildly skewed score
+   * (e.g. a blocking-time metric in the hundreds of seconds) because
+   * Lighthouse never sees the page go idle. Without this, that just looks
+   * like the tool is broken.
+   */
+  warnings?: string[];
 }
 
 export interface AuditRecord {
@@ -159,6 +169,8 @@ export interface AuditRecord {
   metrics: MetricValue[];
   /** Audits evaluated per category — see StrategyResult.checkedCounts. */
   checkedCounts?: Partial<Record<FindingCategory, number>>;
+  /** Mobile-pass Lighthouse runWarnings — see StrategyResult.warnings. */
+  warnings?: string[];
   screenshot?: string; // data: URI from lighthouse final-screenshot
 
   /** Optional desktop strategy (deferred on tight time budgets). */
