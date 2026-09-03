@@ -119,6 +119,14 @@ export function AuditSection() {
       if (!res.ok || !data?.ok) {
         setLocalError(data?.message ?? "Couldn't send a verification code. Please try again.");
         setSendingCode(false);
+        // A "cooldown" reply means a code was already sent moments ago (e.g.
+        // an earlier click, or this one) and is presumably still waiting to
+        // be entered — without this, the error shows but there's no code
+        // input anywhere on screen to actually use it.
+        if (data?.error === "cooldown") {
+          setCode("");
+          setPhase("code");
+        }
         return;
       }
       setCode("");
