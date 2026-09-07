@@ -12,7 +12,7 @@ No accounts, no signup; audits are anonymous.
 | Audit engine — local Lighthouse + own security scorer + broken-link crawl | ✅ |
 | `POST /api/audit` — SSRF guard, IP rate-limit, URL-keyed cache, SSE progress | ✅ |
 | Report `/report/[id]` — permanent, count-up rings, grouped findings, OG image | ✅ |
-| Pricing → lead capture (modal → Supabase + Resend, mailto fallback) | ✅ |
+| Pricing → lead capture (modal → Supabase + Brevo, mailto fallback) | ✅ |
 | `/admin` — password-gated leads dashboard (status, notes, filter, CSV) | ✅ |
 | Docs, footer, empty/loading/error states | ✅ |
 | Self-audit — axe (structural) passing | ✅ |
@@ -22,7 +22,7 @@ No accounts, no signup; audits are anonymous.
 - **Next.js 14** (App Router) · TypeScript · Tailwind (token-driven design system)
 - **Lighthouse** run locally via **chrome-launcher** · own security-header scorer ·
   **cheerio** link crawl
-- **Supabase** (audits + leads) · **Upstash Redis** (rate limit) · **Resend** (email)
+- **Supabase** (audits + leads) · **Upstash Redis** (rate limit) · **Brevo** (email)
 - **framer-motion**, **@react-three/fiber** (hero) · `next/og` (share images)
 - SSRF hardening via **ipaddr.js** + DNS checks · validation via **zod**
 

@@ -44,7 +44,13 @@ export const env = {
   upstashUrl: opt("UPSTASH_REDIS_REST_URL"),
   upstashToken: opt("UPSTASH_REDIS_REST_TOKEN"),
 
-  resendApiKey: opt("RESEND_API_KEY"),
+  /**
+   * Brevo (formerly Sendinblue) transactional email — free tier, no domain
+   * required. `brevoSenderEmail` must be a sender verified in the Brevo
+   * dashboard (Settings > Senders); Brevo rejects sends from anything else.
+   */
+  brevoApiKey: opt("BREVO_API_KEY"),
+  brevoSenderEmail: opt("BREVO_SENDER_EMAIL") ?? "itx.ayan.bhatti@gmail.com",
   ownerEmail: opt("OWNER_EMAIL") ?? "ayyanjpf@gmail.com",
 
   adminPassword: opt("ADMIN_PASSWORD"),
@@ -59,7 +65,7 @@ export const flags = {
   get hasUpstash() {
     return Boolean(env.upstashUrl && env.upstashToken);
   },
-  get hasResend() {
-    return Boolean(env.resendApiKey);
+  get hasBrevo() {
+    return Boolean(env.brevoApiKey);
   },
 };

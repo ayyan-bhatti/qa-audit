@@ -1,14 +1,52 @@
-import { Resend } from "resend";
-
 import { env, flags } from "@/lib/env";
 import type { LeadRecord } from "@/lib/lead/schema";
 
-// resend.dev works to the account owner without domain verification; swap for a
-// verified sender once a domain is set up (needed for the requester email).
-const FROM = "SiteAuditor <onboarding@resend.dev>";
+// Brevo: free tier, no domain required — just a verified single sender
+// (Settings > Senders in the Brevo dashboard). Called directly over HTTP
+// rather than via an SDK; it's one endpoint and this keeps the dependency
+// list unchanged.
+const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+const SENDER = { name: "SiteAuditor", email: env.brevoSenderEmail };
 
 function esc(s: string): string {
   return s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]!));
+}
+
+interface SendArgs {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}
+
+/** Posts one email via Brevo. Returns true on success; logs and returns false on any failure. */
+async function sendViaBrevo(args: SendArgs): Promise<boolean> {
+  try {
+    const res = await fetch(BREVO_ENDPOINT, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "api-key": env.brevoApiKey!,
+      },
+      body: JSON.stringify({
+        sender: SENDER,
+        to: [{ email: args.to }],
+        subject: args.subject,
+        htmlContent: args.html,
+        ...(args.replyTo ? { replyTo: { email: args.replyTo } } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error("[email] Brevo rejected send:", res.status, body);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[email] Brevo send failed:", err);
+    return false;
+  }
 }
 
 export interface EmailOutcome {
@@ -21,12 +59,11 @@ export async function sendLeadEmails(
   lead: LeadRecord,
   reportUrl?: string
 ): Promise<EmailOutcome> {
-  if (!flags.hasResend) {
-    console.warn("[email] RESEND_API_KEY not configured — lead emails not sent");
+  if (!flags.hasBrevo) {
+    console.warn("[email] BREVO_API_KEY not configured — lead emails not sent");
     return { ownerNotified: false, requesterNotified: false, skipped: true };
   }
 
-  const resend = new Resend(env.resendApiKey);
   const domain = lead.siteUrl
     ? (() => {
         try {
@@ -56,47 +93,29 @@ export async function sendLeadEmails(
     <p>— SiteAuditor</p>
   `;
 
-  let ownerNotified = false;
-  let requesterNotified = false;
+  const ownerNotified = await sendViaBrevo({
+    to: env.ownerEmail,
+    subject: `New manual review request — ${domain}`,
+    html: ownerHtml,
+    replyTo: lead.email,
+  });
 
-  try {
-    const res = await resend.emails.send({
-      from: FROM,
-      to: env.ownerEmail,
-      subject: `New manual review request — ${domain}`,
-      html: ownerHtml,
-      replyTo: lead.email,
-    });
-    if (res.error) console.error("[email] owner notify rejected by Resend:", res.error);
-    ownerNotified = !res.error;
-  } catch (err) {
-    console.error("[email] owner notify failed:", err);
-  }
-
-  try {
-    const res = await resend.emails.send({
-      from: FROM,
-      to: lead.email,
-      subject: "We got your manual review request",
-      html: requesterHtml,
-    });
-    if (res.error) console.error("[email] requester confirm rejected by Resend:", res.error);
-    requesterNotified = !res.error;
-  } catch (err) {
-    console.error("[email] requester confirm failed:", err);
-  }
+  const requesterNotified = await sendViaBrevo({
+    to: lead.email,
+    subject: "We got your manual review request",
+    html: requesterHtml,
+  });
 
   return { ownerNotified, requesterNotified, skipped: false };
 }
 
-/** Sends the 6-digit free-audit verification code. Returns false if Resend isn't configured or the send fails. */
+/** Sends the 6-digit free-audit verification code. Returns false if Brevo isn't configured or the send fails. */
 export async function sendVerificationCode(email: string, code: string): Promise<boolean> {
-  if (!flags.hasResend) {
-    console.warn("[email] RESEND_API_KEY not configured — verification code not sent");
+  if (!flags.hasBrevo) {
+    console.warn("[email] BREVO_API_KEY not configured — verification code not sent");
     return false;
   }
 
-  const resend = new Resend(env.resendApiKey);
   const html = `
     <h2>Your SiteAuditor verification code</h2>
     <p style="font-size: 32px; font-weight: 700; letter-spacing: 4px;">${esc(code)}</p>
@@ -104,17 +123,9 @@ export async function sendVerificationCode(email: string, code: string): Promise
     <p>Didn't request this? You can ignore this email.</p>
   `;
 
-  try {
-    const res = await resend.emails.send({
-      from: FROM,
-      to: email,
-      subject: `${code} is your SiteAuditor verification code`,
-      html,
-    });
-    if (res.error) console.error("[email] verification code rejected by Resend:", res.error);
-    return !res.error;
-  } catch (err) {
-    console.error("[email] verification code send failed:", err);
-    return false;
-  }
+  return sendViaBrevo({
+    to: email,
+    subject: `${code} is your SiteAuditor verification code`,
+    html,
+  });
 }
