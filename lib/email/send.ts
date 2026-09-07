@@ -22,6 +22,7 @@ export async function sendLeadEmails(
   reportUrl?: string
 ): Promise<EmailOutcome> {
   if (!flags.hasResend) {
+    console.warn("[email] RESEND_API_KEY not configured — lead emails not sent");
     return { ownerNotified: false, requesterNotified: false, skipped: true };
   }
 
@@ -66,6 +67,7 @@ export async function sendLeadEmails(
       html: ownerHtml,
       replyTo: lead.email,
     });
+    if (res.error) console.error("[email] owner notify rejected by Resend:", res.error);
     ownerNotified = !res.error;
   } catch (err) {
     console.error("[email] owner notify failed:", err);
@@ -78,6 +80,7 @@ export async function sendLeadEmails(
       subject: "We got your manual review request",
       html: requesterHtml,
     });
+    if (res.error) console.error("[email] requester confirm rejected by Resend:", res.error);
     requesterNotified = !res.error;
   } catch (err) {
     console.error("[email] requester confirm failed:", err);
@@ -88,7 +91,10 @@ export async function sendLeadEmails(
 
 /** Sends the 6-digit free-audit verification code. Returns false if Resend isn't configured or the send fails. */
 export async function sendVerificationCode(email: string, code: string): Promise<boolean> {
-  if (!flags.hasResend) return false;
+  if (!flags.hasResend) {
+    console.warn("[email] RESEND_API_KEY not configured — verification code not sent");
+    return false;
+  }
 
   const resend = new Resend(env.resendApiKey);
   const html = `
@@ -105,6 +111,7 @@ export async function sendVerificationCode(email: string, code: string): Promise
       subject: `${code} is your SiteAuditor verification code`,
       html,
     });
+    if (res.error) console.error("[email] verification code rejected by Resend:", res.error);
     return !res.error;
   } catch (err) {
     console.error("[email] verification code send failed:", err);
