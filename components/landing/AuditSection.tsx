@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ScanSearch,
@@ -13,6 +13,7 @@ import {
   Monitor,
   Layers,
   MailCheck,
+  Loader2,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -21,6 +22,87 @@ import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/ui/motion";
 import { LiveAuditPanel } from "@/components/audit/LiveAuditPanel";
 import { useAuditRun } from "@/lib/audit/use-audit-run";
+
+/**
+ * Six single-digit boxes rather than one text field — auto-advances as you
+ * type, supports pasting the full code in one go, and auto-submits the
+ * instant the 6th digit lands so there's no separate "now click verify"
+ * step for the common case.
+ */
+function OtpInput({
+  value,
+  onChange,
+  onComplete,
+  disabled,
+  invalid,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onComplete: (v: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+}) {
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Autofocus on mount, and again whenever the code is cleared out from
+  // under us (a fresh send, or a wrong-code retry) so typing can resume
+  // immediately without an extra click.
+  useEffect(() => {
+    if (value === "") boxes.current[0]?.focus();
+  }, [value]);
+
+  const setDigit = (i: number, raw: string) => {
+    const digit = raw.replace(/\D/g, "").slice(-1);
+    const next = value.split("");
+    next[i] = digit;
+    const joined = next.join("").slice(0, 6);
+    onChange(joined);
+    if (digit && i < 5) boxes.current[i + 1]?.focus();
+    if (joined.length === 6 && /^\d{6}$/.test(joined)) onComplete(joined);
+  };
+
+  const handleKeyDown = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !value[i] && i > 0) {
+      boxes.current[i - 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!digits) return;
+    e.preventDefault();
+    onChange(digits);
+    boxes.current[Math.min(digits.length, 5)]?.focus();
+    if (digits.length === 6) onComplete(digits);
+  };
+
+  return (
+    <div className="flex justify-center gap-2" onPaste={handlePaste}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <input
+          key={i}
+          ref={(el) => {
+            boxes.current[i] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          maxLength={1}
+          disabled={disabled}
+          value={value[i] ?? ""}
+          onChange={(e) => setDigit(i, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(i, e)}
+          aria-label={`Verification code digit ${i + 1} of 6`}
+          aria-invalid={invalid}
+          className={cn(
+            "h-14 w-11 rounded-xl border bg-surface-2 text-center text-xl font-semibold text-fg transition-colors focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60",
+            invalid ? "border-score-poor-ink/50" : "border-border focus:border-brand/50"
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 
 function looksLikeUrl(raw: string): boolean {
   const t = raw.trim();
@@ -138,10 +220,9 @@ export function AuditSection() {
     }
   };
 
-  const confirmCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runConfirm = async (codeValue: string) => {
     if (verifying || busy) return;
-    if (!/^\d{6}$/.test(code.trim())) {
+    if (!/^\d{6}$/.test(codeValue)) {
       setLocalError("Enter the 6-digit code from your email");
       return;
     }
@@ -151,12 +232,13 @@ export function AuditSection() {
       const res = await fetch("/api/audit/verify/confirm", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+        body: JSON.stringify({ email: email.trim(), code: codeValue }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         setLocalError(data?.message ?? "That code didn't work. Please try again.");
         setVerifying(false);
+        setCode("");
         return;
       }
       setVerifying(false);
@@ -166,6 +248,11 @@ export function AuditSection() {
       setLocalError("Network error — check your connection and try again.");
       setVerifying(false);
     }
+  };
+
+  const confirmCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runConfirm(code.trim());
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -283,7 +370,11 @@ export function AuditSection() {
                 className="w-full"
                 disabled={busy || sendingCode}
               >
-                <ScanSearch className="h-4 w-4" aria-hidden />
+                {sendingCode ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <ScanSearch className="h-4 w-4" aria-hidden />
+                )}
                 {sendingCode ? "Sending code…" : busy ? "Auditing…" : "Run Free Audit"}
               </Button>
               <p className="text-xs text-fg-muted">
@@ -300,21 +391,15 @@ export function AuditSection() {
                 <MailCheck className="h-4 w-4 text-brand-ink" aria-hidden />
                 Enter the code we sent to <strong className="text-fg">{email}</strong>
               </div>
-              <Input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="123456"
+              <OtpInput
                 value={code}
-                disabled={verifying}
-                maxLength={6}
-                onChange={(e) => {
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                onChange={(v) => {
+                  setCode(v);
                   if (localError) setLocalError(null);
                 }}
-                aria-label="6-digit verification code"
-                aria-invalid={!!shownError}
-                className="h-12 text-center text-lg tracking-[0.3em]"
+                onComplete={runConfirm}
+                disabled={verifying}
+                invalid={!!shownError}
               />
               <Button
                 type="submit"
@@ -323,7 +408,11 @@ export function AuditSection() {
                 className="w-full"
                 disabled={verifying}
               >
-                <ScanSearch className="h-4 w-4" aria-hidden />
+                {verifying ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <ScanSearch className="h-4 w-4" aria-hidden />
+                )}
                 {verifying ? "Verifying…" : "Verify & Run Audit"}
               </Button>
               <div className="flex items-center justify-center gap-4 text-xs text-fg-muted">
